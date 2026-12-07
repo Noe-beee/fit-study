@@ -198,18 +198,6 @@ dialog.lb::backdrop { background: rgba(10, 12, 14, .72); }
   .s7 { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .s7 label { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; text-align: left; gap: 10px; font-size: 15px; color: var(--ink); }
 }
-/* difference check: one row per ticked area (direction, then "do you like it?") */
-.areas { display: grid; }
-.arow { display: grid; grid-template-columns: minmax(130px, 1.1fr) minmax(0, 3fr); gap: 8px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--rule); }
-.arow .an { font-size: 15px; }
-.arow .an small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.3; }
-.dir { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; }
-.dir label { display: grid; justify-items: center; gap: 3px; font-size: 11.5px; line-height: 1.2; color: var(--muted); cursor: pointer; }
-.dir input, .likediff input { accent-color: var(--accent); width: 20px; height: 20px; margin: 0; cursor: pointer; }
-.likediff { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13.5px; color: var(--muted); }
-.likediff label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; color: var(--ink); }
-.likediff input { width: 17px; height: 17px; }
-@media (max-width: 560px) { .arow { grid-template-columns: minmax(0, 1fr); } .likediff { grid-column: 1; } }
 .block { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); padding-top: 18px; border-top: 2px solid var(--accent); }
 .block + .q { border-top: 0; padding-top: 0; }
 .small { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); max-width: 78ch; }
@@ -254,16 +242,10 @@ const AGREE7 = ["Strongly disagree","Disagree","Somewhat disagree","Neither agre
 const LIKELY7 = ["Very unlikely","Unlikely","Somewhat unlikely","Neither likely nor unlikely","Somewhat likely","Likely","Very likely"];
 const EXPECT7 = ["Much worse","Worse","Slightly worse","As expected","Slightly better","Better","Much better"];
 const HABITS = ["I mostly stick to one fit that I know works for me", "I like to own tops in a range of different fits"];
-// [key, name, hint, "more" direction, "less" direction]; directions are compared with the reference top
+// Areas of the difference check (compared with the reference top): [key, name]
 const AREAS = [
-  ["shoulders", "Shoulders", "where the shoulder seam sits", "wider", "narrower"],
-  ["chest", "Chest / bust", "", "looser", "tighter"],
-  ["width", "Waist / body width", "", "looser", "tighter"],
-  ["length", "Length", "where the hem ends", "longer", "shorter"],
-  ["sleevelen", "Sleeve length", "", "longer", "shorter"],
-  ["sleevew", "Sleeve width", "around the upper arm", "looser", "tighter"],
-  ["neck", "Neckline", "depth and width", "lower / wider", "higher / closer"],
-  ["fabric", "Fabric", "thickness and stretch", "lighter / stretchier", "heavier / stiffer"]
+  ["shoulders", "Shoulders"], ["chest", "Chest / bust"], ["width", "Waist / body width"], ["length", "Length"],
+  ["sleevelen", "Sleeve length"], ["sleevew", "Sleeve width"], ["neck", "Neckline"], ["fabric", "Fabric"]
 ];
 const SAME = "same";
 const SIZES = ["Too small", "Right size", "Too large"];
@@ -295,13 +277,10 @@ const imgs = n => { const it = TOPS[n]; return `<div class="ph">${[it.img_packsh
 const topCard = (n, extra = "") => { const it = TOPS[n]; return `<div class="top"><span class="lab">Top ${n}</span>${imgs(n)}<span class="b">${esc(it.brand)}</span><span class="n">${esc(it.name)}</span><span class="p">€${esc(it.price)}</span>${extra}</div>`; };
 const keepBtn = n => `<div class="opts"><label><input type="radio" name="keep" data-k="keep" value="${n}"${A.keep === String(n) ? " checked" : ""}> Keep Top ${n}</label></div>`;
 
-// Difference check against the reference top: tick the areas that fit differently; a direction row and
-// "Do you like that difference?" appear only for ticked areas. diff_<n> holds the ticked areas (or "same").
+// Difference check against the reference top: tick the areas that fit differently, or "It fits the same everywhere".
+// diff_<n> holds the ticked areas (or "same").
 const diffSel = n => (A[`diff_${n}`] || []);
-const diffReq = n => [`diff_${n}`].concat(diffSel(n).filter(a => a !== SAME).flatMap(a => [`diff_${n}_${a}`, `diff_${n}_${a}_like`])).join(" ");
-const diff = n => { const key = `diff_${n}`, sel = diffSel(n); return `
-  <div class="opts" role="group">${AREAS.map(([a, name]) => `<label><input type="checkbox" data-k="${key}" data-multi value="${a}"${sel.includes(a) ? " checked" : ""}> ${name}</label>`).join("")}<label><input type="checkbox" data-k="${key}" data-multi value="${SAME}"${sel.includes(SAME) ? " checked" : ""}> It fits the same everywhere</label></div>
-  <div class="areas">${AREAS.filter(([a]) => sel.includes(a)).map(([a, name, sub, more, less]) => { const dk = `${key}_${a}`, lk = `${dk}_like`; const labs = [`Much ${more}`, `A bit ${more}`, `A bit ${less}`, `Much ${less}`]; return `<div class="arow"><div class="an">${name}${sub ? `<small>${sub}</small>` : ""}</div><div class="dir" role="radiogroup" aria-label="${name}, compared with your reference top">${labs.map(t => `<label><input type="radio" name="${dk}" data-k="${dk}" value="${esc(t)}"${A[dk] === t ? " checked" : ""}>${t}</label>`).join("")}</div><div class="likediff" role="radiogroup" aria-label="${name}: do you like that difference?"><span>Do you like that difference?</span>${["Yes", "No", "Not sure"].map(t => `<label><input type="radio" name="${lk}" data-k="${lk}" value="${t}"${A[lk] === t ? " checked" : ""}> ${t}</label>`).join("")}</div></div>`; }).join("")}</div>`; };
+const diff = n => { const key = `diff_${n}`, sel = diffSel(n); return `<div class="opts" role="group">${AREAS.map(([a, name]) => `<label><input type="checkbox" data-k="${key}" data-multi value="${a}"${sel.includes(a) ? " checked" : ""}> ${name}</label>`).join("")}<label><input type="checkbox" data-k="${key}" data-multi value="${SAME}"${sel.includes(SAME) ? " checked" : ""}> It fits the same everywhere</label></div>`; };
 
 /* ===== Screens =========================================================== */
 const topScreen = n => ({ id: `top${n}`, part: `Try-on · Top ${n}`, title: `Top ${n} Try-On`, rerenderOn: [`diff_${n}`, `return_${n}`], render: () => `
@@ -310,7 +289,7 @@ const topScreen = n => ({ id: `top${n}`, part: `Try-on · Top ${n}`, title: `Top
   <div class="block">How it fits</div>
   ${Q("Thinking about how this top fits you:", likert([`fit_ref_${n}`, `fit_like_${n}`], ["This top fits me the way my reference top does.", "I like the way this top fits me."]), { req: `fit_ref_${n} fit_like_${n}`, err: "Please answer every row." })}
   ${Q("Compared with what you expected from the photos, how does this top fit?", scale7(`expect_${n}`, EXPECT7), { req: `expect_${n}` })}
-  ${Q("Compared with your reference top, where does this top fit differently?", diff(n), { hint: "Tick all that apply.", req: diffReq(n), err: "Please tick where it fits differently (or “It fits the same everywhere”), and answer both questions for each area you ticked." })}
+  ${Q("Compared with your reference top, where does this top fit differently?", diff(n), { hint: "Tick all that apply.", req: `diff_${n}`, err: "Please tick where it fits differently, or “It fits the same everywhere”." })}
   ${Q("Is this the right size for you?", radios(`size_${n}`, SIZES), { req: `size_${n}` })}
   <div class="block">Buying and returning</div>
   ${Q("Having tried this top on, how likely would you be to buy it?", scale7(`buy_${n}`, LIKELY7), { req: `buy_${n}` })}
@@ -386,13 +365,12 @@ function validate() {
 
 function flatAnswers() {
   const out = {};
-  for (const [k, v] of Object.entries(A)) out[k] = Array.isArray(v) ? v.join("; ") : v;
+  for (const [k, v] of Object.entries(A)) { if (/^diff_\d_/.test(k)) continue; out[k] = Array.isArray(v) ? v.join("; ") : v; }   // diff_<n>_<area>: follow-ups of an earlier draft, no longer asked
   out.consent = (A.consent || []).includes(CONSENT) ? "yes" : "no";
   for (const n of [1, 2]) {
-    // Keep only the answers that belong to what is ticked now (an area unticked later, a return reason no longer asked).
+    // Areas in a fixed order; a return reason that is no longer asked is not sent.
     const sel = diffSel(n);
     out[`diff_${n}`] = AREAS.map(([a]) => a).filter(a => sel.includes(a)).join("; ") || (sel.includes(SAME) ? SAME : "");
-    for (const [a] of AREAS) if (!sel.includes(a)) { delete out[`diff_${n}_${a}`]; delete out[`diff_${n}_${a}_like`]; }
     if (!(+A[`return_${n}`] >= 5)) delete out[`return_why_${n}`];
   }
   tick();

@@ -141,8 +141,8 @@ the sizes ordered and `kept_source` to the answer row.
 
 **Variables (`tryon` tab)**, n = 1 / 2 for Top 1 / Top 2: `consent`, `fit_habit`, `fit_ref_n` (fits like the reference,
 1–7), `fit_like_n` (likes the fit, 1–7), `expect_n` (1 = much worse … 4 = as expected … 7 = much better), `diff_n`
-(areas ticked, "; "-separated, or `same`), `diff_n_<area>` (direction, as text) and `diff_n_<area>_like` (Yes / No /
-Not sure) for each ticked area (`shoulders`, `chest`, `width`, `length`, `sleevelen`, `sleevew`, `neck`, `fabric`),
+(areas ticked, "; "-separated: `shoulders`, `chest`, `width`, `length`, `sleevelen`, `sleevew`, `neck`, `fabric`; or
+`same`),
 `size_n`, `buy_n` (1–7), `return_n` (1–7), `return_why_n` (only if `return_n` ≥ 5), `keep` (1 / 2), `keep_why`,
 `keep_like`, `expect_diff`, timings `t_<screen>_s`, `t_total_s`, `instrument` (`tryon-v1`), `device`; added by the
 script: `top1_source`, `top2_source`, `top1_product`, `top2_product`, `size_top1`, `size_top2`, `kept_source`.
