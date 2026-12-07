@@ -12,6 +12,8 @@ participant ──> index.html (GitHub Pages) ──> Apps Script web app ──
 - Part 1: `https://noe-beee.github.io/fit-study/`
 - Part 2: `https://noe-beee.github.io/fit-study/?pid=<code>` (the code is created at part 1)
 - Test mode, nothing is sent: add `?demo` (part 1) or `?demo&part=2` (part 2 with example shirts)
+- Try-on part: `https://noe-beee.github.io/fit-study/tryon.html?pid=<code>` (a separate page, `tryon.html`; test mode:
+  `tryon.html?demo`). See [Try-on part](#try-on-part-tryonhtml) below.
 
 ## 1. Google Sheet and script (about 10 minutes)
 
@@ -90,3 +92,58 @@ Part 2, per list L = A/B: `tick_L` (positions 1–10, "; "-separated), `chosen_L
 likelihood, 1 = very unlikely … 7 = very likely), `h4_L_2` (would also order a second size: bracketing, 1 = very unlikely … 7 = very likely) (all 1–7, raw; in analysis H1 items 2–3 and H3 item 1 are
 reverse-scored; the two H4 items are reported separately), `barrier_L` ("; "-separated; "none" when left blank), `barrier_other_L` (text, only when Other is ticked), `fam_brand_L`, `fam_seen_L`; then `pref_fit`, `pref_overall`, `why_list`,
 `other`, `tryon`, timings, `device`, plus `order`, `list_A_source`, `list_B_source` added by the script.
+
+## Sending the similar tops (v1.3+, D56)
+
+Participants who answer "Yes, please send them" in part 2 get their model list by e-mail. In the **participants** tab,
+select the row → **Study → Send similar tops to the selected participant**. The script checks that part 2 is done and
+the answer was yes (`send_links`, copied from part2), takes the 10 model rows with their `url` from the lists tab
+(header `url` needed), shows the full e-mail, sends it on Yes and records `tops_sent_at`. The e-mail text is
+`TOPS_MAIL_BODY` at the top of `Code.gs`.
+
+## Try-on part (`tryon.html`)
+
+A separate page, so `index.html` (parts 1 and 2, frozen instrument) is not touched. It uses the same Sheet and the
+same web app. Items and wording: `docs/TRYON_DESIGN_DRAFT.md`.
+
+```
+participants tab ──(Study → Prepare try-on)──> tryon_setup tab ──(Study → Send try-on link)──> e-mail with
+tryon.html?pid=…  ──> page shows that participant's two chosen tops as Top 1 / Top 2 ──> answers in the tryon tab
+```
+
+**One-time, to switch it on**
+
+1. Put `tryon.html` next to `index.html` in the `fit-study` repository (GitHub Pages).
+2. Paste the current `apps_script/Code.gs` into the Apps Script editor and publish a **new version**
+   (Deploy → Manage deployments → ✏️ → Version: New version → Deploy). The URL stays the same. Reload the Sheet: the
+   **Study** menu has two new entries. The `tryon_setup` and `tryon` tabs are created the first time they are used.
+3. Test: open `tryon.html?demo` on your phone and click through.
+
+**Each try-on participant**
+
+1. In `participants`, select the row → **Study → Prepare try-on for the selected participant**. The script takes the
+   two tops chosen in part 2 (`chosen_A_product`, `chosen_B_product`), looks them up in `lists`, puts them in random
+   order as Top 1 / Top 2 and writes one row in `tryon_setup`: for each top its list (`top1_source`, `top2_source`),
+   product id, brand, name, price, shop link and image links. It refuses if part 2 is not done, if a row already
+   exists, or if the same top was chosen from both lists; it asks first if the participant did not answer "Yes, please
+   contact me".
+2. Order both tops (shop links are in the row). Fill in `size_top1`, `size_top2` and, as you go, `ordered_at`,
+   `handed_over_at`, `substitution_note`. If a top is substituted (other colour), replace its image links in the row.
+3. Hand the tops over, then select the row (in `tryon_setup` or `participants`) → **Study → Send try-on link to the
+   selected participant**. The e-mail text is shown for confirmation before it is sent (edit `TRYON_MAIL_BODY` at
+   the top of `Code.gs`). `link_sent_at` is filled in.
+4. The answers arrive in the `tryon` tab; `done_at` and `kept` (e.g. "Top 2 (model)") are filled in `tryon_setup`,
+   and you get a notification e-mail. The link then no longer works. Fill in `picked_up_at` and `returned_at`
+   yourself.
+
+The page never receives which list a top came from; the script adds `top1_source`, `top2_source`, the product ids,
+the sizes ordered and `kept_source` to the answer row.
+
+**Variables (`tryon` tab)**, n = 1 / 2 for Top 1 / Top 2: `consent`, `fit_habit`, `fit_ref_n` (fits like the reference,
+1–7), `fit_like_n` (likes the fit, 1–7), `expect_n` (1 = much worse … 4 = as expected … 7 = much better), `diff_n`
+(areas ticked, "; "-separated, or `same`), `diff_n_<area>` (direction, as text) and `diff_n_<area>_like` (Yes / No /
+Not sure) for each ticked area (`shoulders`, `chest`, `width`, `length`, `sleevelen`, `sleevew`, `neck`, `fabric`),
+`size_n`, `buy_n` (1–7), `return_n` (1–7), `return_why_n` (only if `return_n` ≥ 5), `keep` (1 / 2), `keep_why`,
+`keep_like`, `expect_diff`, timings `t_<screen>_s`, `t_total_s`, `instrument` (`tryon-v1`), `device`; added by the
+script: `top1_source`, `top2_source`, `top1_product`, `top2_product`, `size_top1`, `size_top2`, `kept_source`.
+

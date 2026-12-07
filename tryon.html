@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Fit Study · Try-on · HWR Berlin</title>
+<style>
+/* One survey screen at a time; thin progress rule on top, Back/Next at the bottom.
+   System fonts only: no third-party font requests (no participant IP goes to a font host). */
+:root {
+  --bg: #f2f3f0; --paper: #ffffff; --ink: #18212b; --muted: #5b6672; --rule: #d9ddd8;
+  --accent: #1f5a7a; --accent-soft: #e3eef4; --warn: #9a3c00; --tile: #eef0ec;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #12171c; --paper: #1a2027; --ink: #e6eaee; --muted: #9aa5b0; --rule: #2e3742;
+    --accent: #7fb6d6; --accent-soft: #1d2f3b; --warn: #f0a46a; --tile: #222a32; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.55; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+.wrap { max-width: 860px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 22px 56px; display: grid; gap: 16px; }
+.topbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; align-items: baseline; font-size: 13px; color: var(--muted); }
+.topbar .study { font-family: var(--font-mono); letter-spacing: .06em; text-transform: uppercase; font-size: 12px; }
+.flag { font-family: var(--font-mono); font-size: 11.5px; border: 1px dashed var(--rule); border-radius: 3px; padding: 1px 7px; }
+.progress { height: 4px; background: var(--rule); border-radius: 2px; overflow: hidden; }
+.progress div { height: 100%; background: var(--accent); width: 0; transition: width .25s ease; }
+@media (prefers-reduced-motion: reduce) { .progress div { transition: none; } }
+
+.screen { background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; padding: 26px 28px 30px; display: grid; gap: 24px; min-width: 0; outline: none; }
+@media (max-width: 560px) { .screen { padding: 20px 16px 24px; } }
+.part { font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; margin: 4px 0 0; text-wrap: balance; }
+.intro { display: grid; gap: 10px; max-width: 66ch; }
+.intro p { margin: 0; }
+.intro ol, .intro ul { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+
+.q { display: grid; gap: 10px; padding-top: 20px; border-top: 1px solid var(--rule); min-width: 0; }
+.q.first { border-top: 0; padding-top: 0; }
+.q-text { font-weight: 500; max-width: 66ch; }
+.q-text .opt { font-weight: 400; color: var(--muted); font-size: 14px; }
+.other-field { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.other-field input { flex: 1; min-width: 0; }
+.hint { color: var(--muted); font-size: 14.5px; margin: 0; max-width: 66ch; }
+.q .err { display: none; color: var(--warn); font-size: 14px; margin: 0; }
+.q.missing .err { display: block; }
+.q.missing { box-shadow: -10px 0 0 -7px var(--warn); }
+
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts.stack { flex-direction: column; align-items: stretch; max-width: 560px; }
+.opts label { display: flex; gap: 9px; align-items: center; border: 1px solid var(--rule); border-radius: 5px; padding: 8px 12px; cursor: pointer; font-size: 15px; background: var(--paper); }
+.opts label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.opts input { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; flex: none; }
+.swatch { width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--rule); flex: none; }
+
+.scale-wrap { overflow-x: auto; }
+table.likert { border-collapse: collapse; width: 100%; min-width: 600px; font-size: 15px; }
+table.likert th { font-weight: 400; font-size: 12px; color: var(--muted); text-align: center; padding: 4px 2px 8px; vertical-align: bottom; line-height: 1.25; width: 66px; }
+table.likert th:first-child { width: auto; }
+table.likert td { border-top: 1px solid var(--rule); padding: 10px 4px; text-align: center; }
+table.likert td:first-child { text-align: left; padding-right: 14px; }
+table.likert input, .bip input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+/* Bipolar scales: label | 1–7 | label on wide screens; on phones both labels sit above a row of 7 numbered buttons. */
+.bip { display: grid; font-size: 15px; max-width: 760px; }
+.bip-nums, .bip-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, 40px) minmax(0, 1fr); gap: 4px; align-items: center; }
+.bip-nums { font-family: var(--font-mono); font-size: 11px; color: var(--muted); text-align: center; padding-bottom: 4px; }
+.bip-row { border-top: 1px solid var(--rule); padding: 10px 0; }
+.bip-row .l { text-align: right; padding-right: 8px; }
+.bip-row .r { text-align: left; padding-left: 8px; }
+.bip-row label { display: grid; justify-items: center; cursor: pointer; }
+.bip-row label span { display: none; }
+@media (max-width: 640px) {
+  .bip-nums { display: none; }
+  .bip-row { grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 8px; }
+  .bip-row .l { grid-column: 1 / 5; grid-row: 1; text-align: left; padding: 0; font-size: 14px; }
+  .bip-row .r { grid-column: 5 / 8; grid-row: 1; text-align: right; padding: 0; font-size: 14px; }
+  .bip-row label { grid-row: 2; gap: 2px; }
+  .bip-row label span { display: block; font-size: 10.5px; color: var(--muted); }
+}
+/* Phones: likert rows stack (statement, then a row of 7 numbered buttons) so nothing scrolls sideways. */
+@media (max-width: 640px) {
+  table.likert, table.likert tbody, table.likert tr, table.likert td { display: block; min-width: 0; width: 100%; }
+  table.likert tr.head { display: none; }
+  table.likert tr { border-top: 1px solid var(--rule); padding: 10px 0; }
+  table.likert td { border: 0; padding: 0; text-align: left; }
+  table.likert td.cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+  table.likert td.cells label { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--muted); line-height: 1.15; text-align: center; }
+  table.likert .ends { display: flex !important; grid-column: 1 / -1; justify-content: space-between; font-size: 12px; color: var(--muted); }
+}
+table.likert .ends { display: none; }
+table.likert td.cells { padding: 0; }
+@media (min-width: 641px) {
+  table.likert td.cells { display: contents; }
+  table.likert td.cells label { display: table-cell; border-top: 1px solid var(--rule); padding: 10px 4px; text-align: center; }
+  table.likert td.cells label span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+
+input[type=text], input[type=email], input[type=number], input[type=url], textarea, select { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 5px; padding: 8px 11px; min-width: 0; }
+input[type=url], input[type=text], input[type=email] { width: min(100%, 460px); }
+textarea { width: 100%; max-width: 66ch; min-height: 92px; resize: vertical; }
+input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, .opts label:focus-within, .drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.unit { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.inline { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; }
+.inline label { display: inline-flex; gap: 8px; align-items: center; }
+
+.drop { position: relative; border: 1.5px dashed var(--rule); border-radius: 8px; padding: 14px 16px; display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 14px; align-items: center; max-width: 600px; cursor: pointer; }
+.drop.has { border-style: solid; border-color: var(--accent); }
+.drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.drop .pic { width: 76px; height: 76px; border-radius: 6px; display: grid; place-items: center; overflow: hidden; background: var(--tile); }
+.drop .pic img { width: 100%; height: 100%; object-fit: cover; }
+.drop .pic svg { width: 64px; height: 64px; color: var(--muted); }
+.drop .t { font-weight: 500; }
+.drop .h { color: var(--muted); font-size: 14px; }
+.drop .btn-like { color: var(--accent); font-size: 14px; font-weight: 500; }
+
+.measure { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 20px; align-items: center; max-width: 640px; }
+.measure svg { width: 100%; height: auto; color: var(--ink); }
+.measure .lbl { font-family: var(--font-mono); font-size: 9px; fill: var(--accent); }
+@media (max-width: 560px) { .measure { grid-template-columns: minmax(0, 1fr); } .measure svg { max-width: 220px; } }
+.branch { display: grid; gap: 10px; max-width: 620px; }
+
+.rank { display: grid; gap: 6px; max-width: 600px; }
+.rank-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; border: 1px solid var(--rule); border-radius: 5px; padding: 8px 12px; }
+.rank-row small { display: block; color: var(--muted); font-size: 13px; }
+.rank-row select { padding: 5px 8px; font-size: 14px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.card { border: 1px solid var(--rule); border-radius: 6px; padding: 8px; display: grid; gap: 6px; background: var(--paper); align-content: start; font-size: 13.5px; min-width: 0; }
+.ph { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.ph > * { aspect-ratio: 2 / 3; width: 100%; max-width: 100%; border-radius: 4px; background: var(--tile); display: block; }
+.zoom { position: relative; padding: 0; border: 0; cursor: zoom-in; overflow: hidden; }
+.zoom img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.zoom::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 20px; height: 20px; border-radius: 50%;
+  background: rgba(255,255,255,.88) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='8.5' cy='8.5' r='4.5' fill='none' stroke='%23333' stroke-width='1.6'/%3E%3Cpath d='M12 12l4 4M8.5 6.5v4M6.5 8.5h4' stroke='%23333' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / 16px no-repeat; }
+.zoom:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+dialog.lb { border: 0; padding: 0; width: min(96vw, 1100px); max-width: 96vw; max-height: 94vh; border-radius: 8px; background: var(--paper); color: var(--ink); }
+dialog.lb::backdrop { background: rgba(10, 12, 14, .72); }
+.lb .lb-in { display: grid; gap: 10px; padding: 12px; }
+.lb .lb-head { display: flex; gap: 12px; align-items: start; justify-content: space-between; position: sticky; top: 0; z-index: 1; background: var(--paper); padding-block: 4px; }
+.lb .lb-head span { font-size: 14px; } .lb .lb-head b { display: block; }
+.lb .lb-close { font: inherit; font-size: 14px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); border-radius: 5px; padding: 7px 12px; cursor: pointer; flex: none; }
+.lb .lb-imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lb .lb-imgs img { width: 100%; max-height: 80vh; object-fit: contain; background: var(--tile); border-radius: 4px; }
+@media (max-width: 640px) { .lb .lb-imgs { grid-template-columns: minmax(0, 1fr); } .lb .lb-imgs img { max-height: none; } dialog.lb { overflow-y: auto; } }
+.card .b { font-weight: 600; }
+.card .n { color: var(--muted); font-size: 12.5px; line-height: 1.3; }
+.card .p { font-family: var(--font-mono); font-size: 13px; }
+.card .tick { display: flex; gap: 7px; align-items: center; font-size: 13px; border-top: 1px solid var(--rule); padding-top: 6px; cursor: pointer; }
+.card .tick input { width: 16px; height: 16px; accent-color: var(--accent); }
+.card .choose { font: inherit; font-size: 13px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); border-radius: 5px; padding: 6px; cursor: pointer; }
+.card.chosen { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.card.chosen .choose { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+
+.picked { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; align-items: center; border: 1px solid var(--rule); border-radius: 8px; padding: 12px; background: var(--bg); max-width: 540px; }
+.picked .meta { display: grid; gap: 2px; font-size: 14px; }
+.picked .meta b { font-size: 15px; }
+@media (max-width: 480px) { .picked { grid-template-columns: minmax(0, 1fr); } .picked .ph { max-width: 200px; } }
+
+.mini-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.mini { border: 1px solid var(--rule); border-radius: 6px; padding: 10px; display: grid; gap: 8px; min-width: 0; }
+.mini .t { font-weight: 600; }
+.mini .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.mini .grid > * { aspect-ratio: 2 / 3; width: 100%; border-radius: 3px; background: var(--tile); object-fit: cover; display: block; }
+
+.nav { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; }
+.nav button { font: inherit; font-weight: 500; border-radius: 6px; padding: 10px 20px; cursor: pointer; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); }
+.nav button.primary { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+.nav button[disabled] { opacity: .4; cursor: default; }
+.status { font-size: 14px; color: var(--muted); order: -1; flex-basis: 100%; }
+.status:empty { display: none; }
+.status.bad { color: var(--warn); }
+.done-mark { width: 54px; height: 54px; color: var(--accent); }
+.disclaimer { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 12px; max-width: 78ch; }
+.disclaimer b { font-weight: 600; }
+.tryon { border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 8px; padding: 18px 20px; display: grid; gap: 12px; max-width: 66ch; }
+.tryon h2 { font-family: var(--font-display); font-weight: 600; font-size: 21px; line-height: 1.25; margin: 0; }
+.tryon p { margin: 0; }
+/* ===== Try-on page additions (the rules above are the same as index.html) ===== */
+.tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; max-width: 640px; }
+.tops.one { max-width: 300px; }
+.top { border: 1px solid var(--rule); border-radius: 6px; padding: 10px; display: grid; gap: 8px; background: var(--paper); align-content: start; min-width: 0; }
+.top:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.top .lab { font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.top .b { font-weight: 600; }
+.top .n { color: var(--muted); font-size: 13.5px; }
+.top .p { font-family: var(--font-mono); font-size: 13.5px; }
+/* 7 labelled points in one row; a stacked list on phones so every label stays visible */
+.s7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 760px; }
+.s7 label { display: grid; justify-items: center; align-content: start; gap: 5px; font-size: 12.5px; line-height: 1.25; text-align: center; color: var(--muted); cursor: pointer; }
+.s7 input { accent-color: var(--accent); width: 20px; height: 20px; margin: 0; cursor: pointer; }
+@media (max-width: 640px) {
+  .s7 { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .s7 label { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; text-align: left; gap: 10px; font-size: 15px; color: var(--ink); }
+}
+/* difference check: one row per ticked area (direction, then "do you like it?") */
+.areas { display: grid; }
+.arow { display: grid; grid-template-columns: minmax(130px, 1.1fr) minmax(0, 3fr); gap: 8px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--rule); }
+.arow .an { font-size: 15px; }
+.arow .an small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.3; }
+.dir { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; }
+.dir label { display: grid; justify-items: center; gap: 3px; font-size: 11.5px; line-height: 1.2; color: var(--muted); cursor: pointer; }
+.dir input, .likediff input { accent-color: var(--accent); width: 20px; height: 20px; margin: 0; cursor: pointer; }
+.likediff { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13.5px; color: var(--muted); }
+.likediff label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; color: var(--ink); }
+.likediff input { width: 17px; height: 17px; }
+@media (max-width: 560px) { .arow { grid-template-columns: minmax(0, 1fr); } .likediff { grid-column: 1; } }
+.block { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); padding-top: 18px; border-top: 2px solid var(--accent); }
+.block + .q { border-top: 0; padding-top: 0; }
+.small { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); max-width: 78ch; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <span class="study">Fit study · HWR Berlin · Try-on</span>
+    <span class="flag" id="flag" hidden></span>
+  </div>
+  <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+  <main class="screen" id="screen" tabindex="-1" aria-live="polite"></main>
+  <div class="nav" id="nav">
+    <button type="button" id="back">Back</button>
+    <span class="status" id="status" role="status"></span>
+    <button type="button" id="next" class="primary">Next</button>
+  </div>
+</div>
+
+<script>
+/* ===== Try-on part (Phase 2) ==============================================
+   One personal link per participant: tryon.html?pid=<code>. The page asks the Apps Script web app for the
+   participant's two chosen tops ("Top 1" / "Top 2"; which list each came from is never sent to the page) and
+   sends the answers back to the "tryon" tab. ?demo runs the page with example tops and sends nothing.
+   Wording and items: docs/TRYON_DESIGN_DRAFT.md. This file does not change index.html (parts 1 and 2). */
+const CONFIG = {
+  API: "https://script.google.com/macros/s/AKfycbwl3vfrLm7WLnLTBwhYtPlP0YZeFh6e7beeo9fj8U_siU8-V3DaUlzahhVWe5sPrHGhFQ/exec",
+  CONTACT: "Noelani Bradley · bradley.noelani@gmail.com"
+};
+const INSTRUMENT = "tryon-v1";
+
+/* ===== Mode ============================================================== */
+const params = new URLSearchParams(location.search);
+const PID = (params.get("pid") || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+const DEMO = params.has("demo") || !CONFIG.API;
+const STORE_KEY = `fitstudy-tryon-${PID || "demo"}`;
+
+/* ===== Content =========================================================== */
+const CONSENT = "Yes, I have read the information above and agree to take part in the try-on.";
+const AGREE7 = ["Strongly disagree","Disagree","Somewhat disagree","Neither agree nor disagree","Somewhat agree","Agree","Strongly agree"];
+const LIKELY7 = ["Very unlikely","Unlikely","Somewhat unlikely","Neither likely nor unlikely","Somewhat likely","Likely","Very likely"];
+const EXPECT7 = ["Much worse","Worse","Slightly worse","As expected","Slightly better","Better","Much better"];
+const HABITS = ["I mostly stick to one fit that I know works for me", "I like to own tops in a range of different fits"];
+// [key, name, hint, "more" direction, "less" direction]; directions are compared with the reference top
+const AREAS = [
+  ["shoulders", "Shoulders", "where the shoulder seam sits", "wider", "narrower"],
+  ["chest", "Chest / bust", "", "looser", "tighter"],
+  ["width", "Waist / body width", "", "looser", "tighter"],
+  ["length", "Length", "where the hem ends", "longer", "shorter"],
+  ["sleevelen", "Sleeve length", "", "longer", "shorter"],
+  ["sleevew", "Sleeve width", "around the upper arm", "looser", "tighter"],
+  ["neck", "Neckline", "depth and width", "lower / wider", "higher / closer"],
+  ["fabric", "Fabric", "thickness and stretch", "lighter / stretchier", "heavier / stiffer"]
+];
+const SAME = "same";
+const SIZES = ["Too small", "Right size", "Too large"];
+const RETURN_WHY = ["Fit", "Size", "Comfort", "Fabric or quality", "Colour or print", "Style", "Price", "Other"];
+const KEEP_WHY = ["How it fits", "Comfort", "Style", "Colour or print", "Fabric", "Brand", "Other"];
+
+/* ===== State ============================================================= */
+let A = {};                 // answers, keyed by variable name
+let TOPS = null;            // { 1: {brand, name, price, img_packshot, img_model}, 2: {...} }
+const T = { start: Date.now(), screen: Date.now(), per: {} };
+try { const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); if (s && typeof s === "object") A = s; } catch (e) {}
+const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(A)); } catch (e) {} };
+const forget = () => { try { localStorage.removeItem(STORE_KEY); } catch (e) {} };
+
+/* ===== Small helpers ===================================================== */
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const has = k => { const v = A[k]; return Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && String(v).trim() !== ""; };
+const Q = (text, body, o = {}) => `<div class="q${o.first ? " first" : ""}"${o.req ? ` data-req="${o.req}"` : ""}><div class="q-text">${text}</div>${o.hint ? `<p class="hint">${o.hint}</p>` : ""}${body}<p class="err">${o.err || "Please answer this question."}</p></div>`;
+const radios = (k, list, stack) => `<div class="opts${stack ? " stack" : ""}" role="radiogroup">${list.map(o => `<label><input type="radio" name="${k}" data-k="${k}" value="${esc(o)}"${A[k] === o ? " checked" : ""}> ${o}</label>`).join("")}</div>`;
+const checks = (k, list, stack) => `<div class="opts${stack ? " stack" : ""}" role="group">${list.map(o => `<label><input type="checkbox" data-k="${k}" data-multi value="${esc(o)}"${(A[k] || []).includes(o) ? " checked" : ""}> ${o}</label>`).join("")}</div>`;
+// Same agree/disagree grid as part 2 of the online study (h1), with explicit variable names per row.
+const likert = (keys, items, labels = AGREE7) => `<div class="scale-wrap"><table class="likert"><tr class="head"><th></th>${labels.map(a => `<th>${a}</th>`).join("")}</tr>${items.map((t, i) => { const k = keys[i]; return `<tr><td>${t}</td><td class="cells">${labels.map((a, j) => `<label><input type="radio" name="${k}" data-k="${k}" value="${j + 1}"${A[k] === String(j + 1) ? " checked" : ""} aria-label="${a}"><span>${j + 1}</span></label>`).join("")}<div class="ends"><span>${labels[0]}</span><span>${labels[6]}</span></div></td></tr>`; }).join("")}</table></div>`;
+// Seven labelled points, stored as 1–7.
+const scale7 = (k, labels) => `<div class="s7" role="radiogroup">${labels.map((a, j) => `<label><input type="radio" name="${k}" data-k="${k}" value="${j + 1}"${A[k] === String(j + 1) ? " checked" : ""}><span>${a}</span></label>`).join("")}</div>`;
+const area = (k, label) => `<textarea data-k="${k}" aria-label="${label}" maxlength="3000">${esc(A[k] || "")}</textarea>`;
+const doneMark = `<svg class="done-mark" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="25" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 28 L24 36 L39 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const imgs = n => { const it = TOPS[n]; return `<div class="ph">${[it.img_packshot, it.img_model].map((u, j) => u ? `<button type="button" class="zoom" data-zoom="${n}" data-view="${j}" aria-label="Enlarge: Top ${n}, ${j ? "worn by a model" : "product photo"}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>` : "<div></div>").join("")}</div>`; };
+const topCard = (n, extra = "") => { const it = TOPS[n]; return `<div class="top"><span class="lab">Top ${n}</span>${imgs(n)}<span class="b">${esc(it.brand)}</span><span class="n">${esc(it.name)}</span><span class="p">€${esc(it.price)}</span>${extra}</div>`; };
+const keepBtn = n => `<div class="opts"><label><input type="radio" name="keep" data-k="keep" value="${n}"${A.keep === String(n) ? " checked" : ""}> Keep Top ${n}</label></div>`;
+
+// Difference check against the reference top: tick the areas that fit differently; a direction row and
+// "Do you like that difference?" appear only for ticked areas. diff_<n> holds the ticked areas (or "same").
+const diffSel = n => (A[`diff_${n}`] || []);
+const diffReq = n => [`diff_${n}`].concat(diffSel(n).filter(a => a !== SAME).flatMap(a => [`diff_${n}_${a}`, `diff_${n}_${a}_like`])).join(" ");
+const diff = n => { const key = `diff_${n}`, sel = diffSel(n); return `
+  <div class="opts" role="group">${AREAS.map(([a, name]) => `<label><input type="checkbox" data-k="${key}" data-multi value="${a}"${sel.includes(a) ? " checked" : ""}> ${name}</label>`).join("")}<label><input type="checkbox" data-k="${key}" data-multi value="${SAME}"${sel.includes(SAME) ? " checked" : ""}> It fits the same everywhere</label></div>
+  <div class="areas">${AREAS.filter(([a]) => sel.includes(a)).map(([a, name, sub, more, less]) => { const dk = `${key}_${a}`, lk = `${dk}_like`; const labs = [`Much ${more}`, `A bit ${more}`, `A bit ${less}`, `Much ${less}`]; return `<div class="arow"><div class="an">${name}${sub ? `<small>${sub}</small>` : ""}</div><div class="dir" role="radiogroup" aria-label="${name}, compared with your reference top">${labs.map(t => `<label><input type="radio" name="${dk}" data-k="${dk}" value="${esc(t)}"${A[dk] === t ? " checked" : ""}>${t}</label>`).join("")}</div><div class="likediff" role="radiogroup" aria-label="${name}: do you like that difference?"><span>Do you like that difference?</span>${["Yes", "No", "Not sure"].map(t => `<label><input type="radio" name="${lk}" data-k="${lk}" value="${t}"${A[lk] === t ? " checked" : ""}> ${t}</label>`).join("")}</div></div>`; }).join("")}</div>`; };
+
+/* ===== Screens =========================================================== */
+const topScreen = n => ({ id: `top${n}`, part: `Try-on · Top ${n}`, title: `Top ${n} Try-On`, rerenderOn: [`diff_${n}`, `return_${n}`], render: () => `
+  <div class="intro"><p>Please put on Top ${n} and evaluate its fit in a mirror.${n === 2 ? " The questions are the same as for Top 1." : ""}</p></div>
+  <div class="tops one">${topCard(n)}</div>
+  <div class="block">How it fits</div>
+  ${Q("Thinking about how this top fits you:", likert([`fit_ref_${n}`, `fit_like_${n}`], ["This top fits me the way my reference top does.", "I like the way this top fits me."]), { req: `fit_ref_${n} fit_like_${n}`, err: "Please answer every row." })}
+  ${Q("Compared with what you expected from the photos, how does this top fit?", scale7(`expect_${n}`, EXPECT7), { req: `expect_${n}` })}
+  ${Q("Compared with your reference top, where does this top fit differently?", diff(n), { hint: "Tick all that apply.", req: diffReq(n), err: "Please tick where it fits differently (or “It fits the same everywhere”), and answer both questions for each area you ticked." })}
+  ${Q("Is this the right size for you?", radios(`size_${n}`, SIZES), { req: `size_${n}` })}
+  <div class="block">Buying and returning</div>
+  ${Q("Having tried this top on, how likely would you be to buy it?", scale7(`buy_${n}`, LIKELY7), { req: `buy_${n}` })}
+  ${Q("If you had ordered this top, how likely is it that you would send it back?", scale7(`return_${n}`, LIKELY7), { req: `return_${n}` })}
+  ${+A[`return_${n}`] >= 5 ? Q("Why would you send it back?", checks(`return_why_${n}`, RETURN_WHY), { hint: "Tick all that apply.", req: `return_why_${n}` }) : ""}` });
+
+const SCREENS_ALL = [
+{ id: "welcome", part: "Try-on · Before you start", title: "Welcome to the try-on", render: () => `
+  <div class="intro">
+    <p>Thank you for taking part in the try-on study. It should take about 10 minutes.</p>
+    <p><b>Please have ready:</b></p>
+    <ul><li>the two new tops</li><li>your reference top (your own top that you described in part 1)</li></ul>
+    <p><b>How it works:</b></p>
+    <ol><li>Put on your reference top for a moment for comparison.</li><li>Then, try on each new top and answer a few questions about it.</li><li>Choose which top to keep as a thank-you.</li></ol>
+    <p><i>Please leave the tags on both tops while you try them on.</i></p>
+  </div>
+  <p class="small">Taking part is voluntary, and you can stop at any time. Your answers are stored under your participant code, without your name.</p>
+  ${Q("Do you agree to take part?", checks("consent", [CONSENT], true), { req: "consent", err: "Please tick the box to take part." })}` },
+{ id: "before", part: "Try-on · Before you start", title: "Before you try on the new tops", render: () => `
+  ${Q("When it comes to how your tops fit, which sounds more like you?", radios("fit_habit", HABITS, true), { first: true, req: "fit_habit" })}
+  <div class="q"><div class="q-text">Now put on your reference top for a moment.</div><div class="intro"><p>Look in the mirror and notice how it fits. Pay attention to the shoulders, width, length, sleeves, neckline, and how the fabric feels. You will be comparing the new tops to this one.</p></div></div>` },
+topScreen(1), topScreen(2),
+{ id: "keep", part: "Try-on · Last questions", title: "Choose your top", submit: true, render: () => `
+  <div class="intro"><p>One of the two tops is yours to keep as a thank-you.</p></div>
+  ${Q("Which top would you like to keep?", `<div class="tops">${topCard(1, keepBtn(1))}${topCard(2, keepBtn(2))}</div>`, { req: "keep", err: "Please choose the top you would like to keep." })}
+  ${Q("What made you choose it?", checks("keep_why", KEEP_WHY), { hint: "Tick all that apply.", req: "keep_why" })}
+  ${Q("Describe in a sentence or two what you like about the top you chose.", area("keep_like", "What you like about the top you chose"), { req: "keep_like" })}
+  ${Q("Now that you have tried both tops on, was anything different from what you expected when you saw the photos? If so, what?", area("expect_diff", "What was different from what you expected"), { req: "expect_diff" })}` },
+{ id: "end", part: "Your answers have been sent", title: "Thank you", end: true, render: () => `
+  ${doneMark}
+  <div class="intro"><p>Thank you very much for your time. The top you chose is yours to keep.</p><p>Please carefully place the top you are not keeping back in its original packaging, with its tags still on, and store it somewhere safe. I will be in touch to arrange a pick-up so I can return it.</p></div>` }
+];
+const messageScreen = (title, html) => ({ id: "msg", part: "Try-on", title, end: true, render: () => `<div class="intro">${html}</div>` });
+
+/* ===== Demo tops (only used with ?demo) =================================== */
+const demoImg = (fill, worn) => "data:image/svg+xml," + encodeURIComponent(worn
+  ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 90"><rect width="60" height="90" fill="#eef0ec"/><circle cx="30" cy="12" r="6" fill="#d9ddd8"/><path d="M21 20 L10 25 L6 37 L13 39 L16 33 L16 65 L44 65 L44 33 L47 39 L54 37 L50 25 L39 20 Q30 26 21 20 Z" fill="${fill}" stroke="#5b6672"/></svg>`
+  : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 90"><rect width="60" height="90" fill="#eef0ec"/><path d="M20 20 L8 26 L2 38 L11 42 L14 36 L14 68 L46 68 L46 36 L49 42 L58 38 L52 26 L40 20 Q30 28 20 20 Z" fill="${fill}" stroke="#5b6672"/></svg>`);
+const DEMO_TOPS = () => ({
+  1: { brand: "Marc O'Polo", name: "T-shirt, short sleeve, V-neck", price: "39.95", img_packshot: demoImg("#2b3a4a"), img_model: demoImg("#2b3a4a", true) },
+  2: { brand: "Anna Field", name: "Basic T-shirt", price: "12.99", img_packshot: demoImg("#9aa0a6"), img_model: demoImg("#9aa0a6", true) }
+});
+
+/* ===== Engine (same behaviour as index.html) ============================== */
+const el = document.getElementById("screen"), bar = document.getElementById("bar");
+const back = document.getElementById("back"), next = document.getElementById("next"), statusEl = document.getElementById("status");
+let SCREENS = SCREENS_ALL.slice();
+let cur = 0, busy = false;
+
+function setStatus(msg, bad) { statusEl.textContent = msg || ""; statusEl.classList.toggle("bad", !!bad); }
+function tick() { const s = SCREENS[cur]; if (!s) return; const now = Date.now(); T.per[s.id] = (T.per[s.id] || 0) + (now - T.screen) / 1000; T.screen = now; }
+function render() {
+  const s = SCREENS[cur];
+  el.innerHTML = `<div><div class="part">${s.part}</div><h1>${s.title}</h1></div>${s.render()}`;
+  const content = SCREENS.filter(x => !x.end).length;
+  bar.style.width = `${Math.round(Math.min(cur, content) / Math.max(1, content) * 100)}%`;
+  back.hidden = !!s.end; next.hidden = !!s.end;
+  back.disabled = cur === 0 || busy; next.disabled = busy;
+  next.textContent = s.submit ? "Send answers" : "Next";
+}
+function show(i) { tick(); cur = Math.max(0, Math.min(SCREENS.length - 1, i)); setStatus(""); render(); try { window.scrollTo({ top: 0 }); } catch (e) {} el.focus({ preventScroll: true }); }
+
+function validate() {
+  let firstBad = null;
+  el.querySelectorAll(".q[data-req]").forEach(q => {
+    const ok = q.dataset.req.split(" ").every(has);
+    q.classList.toggle("missing", !ok);
+    if (!ok && !firstBad) firstBad = q;
+  });
+  if (firstBad) { firstBad.scrollIntoView({ block: "center", behavior: "smooth" }); setStatus("Please complete the marked question.", true); return false; }
+  return true;
+}
+
+function flatAnswers() {
+  const out = {};
+  for (const [k, v] of Object.entries(A)) out[k] = Array.isArray(v) ? v.join("; ") : v;
+  out.consent = (A.consent || []).includes(CONSENT) ? "yes" : "no";
+  for (const n of [1, 2]) {
+    // Keep only the answers that belong to what is ticked now (an area unticked later, a return reason no longer asked).
+    const sel = diffSel(n);
+    out[`diff_${n}`] = AREAS.map(([a]) => a).filter(a => sel.includes(a)).join("; ") || (sel.includes(SAME) ? SAME : "");
+    for (const [a] of AREAS) if (!sel.includes(a)) { delete out[`diff_${n}_${a}`]; delete out[`diff_${n}_${a}_like`]; }
+    if (!(+A[`return_${n}`] >= 5)) delete out[`return_why_${n}`];
+  }
+  tick();
+  out.t_total_s = Math.round((Date.now() - T.start) / 1000);
+  for (const [k, v] of Object.entries(T.per)) out[`t_${k}_s`] = Math.round(v);
+  out.instrument = INSTRUMENT;
+  out.device = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "mobile" : "desktop";
+  return out;
+}
+async function post(payload) {
+  if (DEMO) { await new Promise(r => setTimeout(r, 600)); return { ok: true }; }
+  const res = await fetch(CONFIG.API, { method: "POST", body: JSON.stringify(payload) });
+  return res.json();
+}
+async function submit() {
+  busy = true; render(); setStatus("Sending your answers … Please stay on this page.");
+  try {
+    const r = await post({ action: "tryon", pid: PID, answers: flatAnswers() });
+    if (!r || !r.ok) throw new Error(r && r.error || "unknown");
+    forget(); busy = false; show(cur + 1);
+  } catch (err) {
+    busy = false; render();
+    setStatus(String(err.message) === "done" ? "Answers for this link have already been sent." : "Sending didn't work. Please check your connection and press “Send answers” again.", true);
+  }
+}
+
+back.addEventListener("click", () => show(cur - 1));
+next.addEventListener("click", () => {
+  if (busy || !validate()) return;
+  if (SCREENS[cur].submit) { submit(); return; }
+  show(cur + 1);
+});
+
+el.addEventListener("change", e => {
+  const t = e.target, k = t.dataset.k;
+  if (!k) return;
+  if (t.dataset.multi !== undefined) {
+    let set = new Set(A[k] || []); t.checked ? set.add(t.value) : set.delete(t.value);
+    // "It fits the same everywhere" and the areas exclude each other.
+    if (k.startsWith("diff_") && t.checked) set = t.value === SAME ? new Set([SAME]) : (set.delete(SAME), set);
+    A[k] = [...set];
+  } else A[k] = t.value;
+  save();
+  const q = t.closest(".q"); if (q && q.classList.contains("missing") && q.dataset.req.split(" ").every(has)) q.classList.remove("missing");
+  if ((SCREENS[cur].rerenderOn || []).includes(k)) { const wasMissing = [...el.querySelectorAll(".q.missing")].length > 0; const y = window.scrollY; render(); window.scrollTo(0, y); if (wasMissing) el.querySelectorAll(".q[data-req]").forEach(x => x.classList.toggle("missing", !x.dataset.req.split(" ").every(has))); }
+});
+el.addEventListener("input", e => {
+  const t = e.target, k = t.dataset.k; if (!k || t.type === "radio" || t.type === "checkbox") return;
+  A[k] = t.value; save();
+  const q = t.closest(".q"); if (q && q.classList.contains("missing") && q.dataset.req.split(" ").every(has)) q.classList.remove("missing");
+});
+el.addEventListener("click", e => { const z = e.target.closest("[data-zoom]"); if (z) openZoom(z); });
+
+// Enlarged view of one top (both photos).
+const lb = document.createElement("dialog"); lb.className = "lb"; document.body.appendChild(lb);
+lb.addEventListener("click", e => { if (e.target === lb || e.target.closest(".lb-close")) lb.close(); });
+lb.addEventListener("close", () => { if (lb._from) lb._from.focus(); });
+function openZoom(btn) {
+  const n = btn.dataset.zoom, it = TOPS && TOPS[n]; if (!it) return;
+  const ph = [it.img_packshot, it.img_model].filter(Boolean);
+  const order = btn.dataset.view === "1" ? ph.slice().reverse() : ph;   // the photo tapped comes first
+  lb.innerHTML = `<div class="lb-in"><div class="lb-head"><span><b>Top ${esc(n)} · ${esc(it.brand)}</b>${esc(it.name)} · €${esc(it.price)}</span><button type="button" class="lb-close">Close</button></div><div class="lb-imgs">${order.map(u => `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer">`).join("")}</div></div>`;
+  lb._from = btn; lb.showModal(); lb.querySelector(".lb-close").focus();
+}
+
+// While answers are being sent, warn before the page is closed or reloaded.
+window.addEventListener("beforeunload", e => { if (busy) { e.preventDefault(); e.returnValue = ""; } });
+
+async function start() {
+  if (DEMO) { const f = document.getElementById("flag"); f.hidden = false; f.textContent = "Test mode · nothing is sent"; TOPS = DEMO_TOPS(); render(); return; }
+  const fail = (title, html) => { SCREENS = [messageScreen(title, html)]; cur = 0; render(); };
+  if (!PID) return fail("Link not ready", `<p>This page needs your personal link. Please use the full link from the e-mail, or write to ${esc(CONFIG.CONTACT)}.</p>`);
+  el.innerHTML = `<div class="intro"><p>Loading your tops …</p></div>`; next.disabled = true; back.hidden = true;
+  try {
+    const r = await (await fetch(`${CONFIG.API}?action=tryon&pid=${encodeURIComponent(PID)}`)).json();
+    // An older version of the web app answers { ok: true } without tops: treat that as "not ready" too.
+    if (!r.ok || !r.tops || !r.tops[1] || !r.tops[2]) return r.error === "done"
+      ? fail("Already done", "<p>Answers for this link have already been sent. Thank you for taking part.</p>")
+      : fail("Link not ready", `<p>This link doesn't work yet. Please check that you used the full link from the e-mail, or write to ${esc(CONFIG.CONTACT)}.</p>`);
+    TOPS = r.tops;
+  } catch (err) { return fail("Something went wrong", `<p>Your tops couldn't be loaded. Please check your connection and reload the page. If it keeps happening, write to ${esc(CONFIG.CONTACT)}.</p>`); }
+  render();
+}
+start();
+</script>
+</body>
+</html>

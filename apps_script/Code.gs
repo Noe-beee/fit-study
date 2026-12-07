@@ -11,6 +11,9 @@
  *   lists         each participant's 20 shirts, written by the researcher's list tool (or pasted; see SETUP.md)
  *   part2         one row per part-2 submission
  *   screenouts    eligibility screen-outs (reason and date only)
+ *   tryon_setup   try-on part: one row per try-on participant (their two chosen tops as Top 1 / Top 2, sizes, dates);
+ *                 created by Study → Prepare try-on, filled in by the researcher
+ *   tryon         one row per try-on submission (tryon.html)
  *
  * The researcher's list tool (tools/study_participant.py) uses the "tool" action, protected by a key that is stored
  * only in this script's properties (Study → Set tool key) and in the researcher's Mac keychain.
@@ -20,22 +23,58 @@ const PART2_LINK_BASE = 'https://noe-beee.github.io/fit-study/';   // the study 
 const PHOTO_FOLDER_NAME = 'Fit study photos';
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const MAX_TEXT = 5000;
-const LIST_HEADER = ['pid', 'source', 'rank', 'product_id', 'brand', 'name', 'price', 'img_packshot', 'img_model'];
+const LIST_HEADER = ['pid', 'source', 'rank', 'product_id', 'brand', 'name', 'price', 'img_packshot', 'img_model', 'url'];   // url: researcher only, never sent to the page
 const HEADERS = {
   part1: ['pid', 'submitted_at', 'photos'],
   contacts: ['pid', 'email', 'created_at'],
-  participants: ['pid', 'order', 'part1_at', 'link_sent_at', 'part2_at', 'photos_deleted_at'],
+  participants: ['pid', 'order', 'part1_at', 'link_sent_at', 'part2_at', 'photos_deleted_at', 'send_links', 'tops_sent_at'],
   lists: LIST_HEADER,
   part2: ['pid', 'submitted_at', 'order', 'list_A_source', 'list_B_source'],
-  screenouts: ['at', 'reason']
+  screenouts: ['at', 'reason'],
+  tryon_setup: ['pid', 'top1_source', 'top2_source',
+    'top1_product', 'top1_brand', 'top1_name', 'top1_price', 'top1_url',
+    'top2_product', 'top2_brand', 'top2_name', 'top2_price', 'top2_url',
+    'size_top1', 'size_top2', 'ordered_at', 'handed_over_at', 'substitution_note',
+    'link_sent_at', 'done_at', 'kept', 'picked_up_at', 'returned_at',
+    'top1_img_packshot', 'top1_img_model', 'top2_img_packshot', 'top2_img_model'],
+  tryon: ['pid', 'submitted_at', 'top1_source', 'top2_source', 'top1_product', 'top2_product', 'size_top1', 'size_top2', 'kept_source']
 };
 
 /* ---------- Draft of the part-2 e-mail (edit before use) ---------- */
 const LINK_MAIL_SUBJECT = 'Your personal link to part 2 of the fit study';
 const LINK_MAIL_BODY = (link) =>
   'Hello,\n\n' +
-  'thank you for taking part in part 1 of the fit study. Your personal link to part 2 (about 15 minutes) is:\n\n' +
+  'thank you for taking part in part 1 of the fit study. Your personal link to part 2 (about 10 minutes) is:\n\n' +
   link + '\n\n' +
+  'The link is only for you. If you have any questions, just reply to this e-mail.\n\n' +
+  'Noelani Bradley\nHWR Berlin\n';
+
+/* ---------- E-mail with the similar tops (for participants who ticked "Yes, please send them" in part 2) ---------- */
+const SEND_LINKS_YES = 'Yes, please send them';
+const TOPS_MAIL_SUBJECT = 'Your list of similar tops from the fit study';
+const TOPS_MAIL_BODY = (tops) =>
+  'Hello,\n\n' +
+  'thank you again for taking part in the fit study. As requested, here are the 10 tops that the model found most ' +
+  'similar to your reference top, starting with the closest match:\n\n' +
+  tops.map(function (t, i) {
+    return (i + 1) + '. ' + t.brand + ': ' + t.name + ' (€' + t.price + ')\n   ' + t.url;
+  }).join('\n\n') + '\n\n' +
+  'Please note: the tops come from a catalogue of Zalando\'s women\'s T-shirts and tops collected in October 2026, ' +
+  'mostly priced up to €50 at the time (the prices above are regular prices, so a few could be higher). Some tops ' +
+  'may have sold out, changed price or no longer be available in your size. Each link leads to the colour ' +
+  'you saw in the study; other colours may be available on the same page. The study is not connected with Zalando.\n\n' +
+  'Kind regards,\nNoelani Bradley\n';
+
+/* ---------- Try-on part (tryon.html): draft of the e-mail with the personal link (edit before use) ---------- */
+const TRYON_LINK_BASE = PART2_LINK_BASE + 'tryon.html';
+const TRYON_YES = 'Yes, please contact me';
+const TRYON_MAIL_SUBJECT = 'Your personal link to the try-on part of the fit study';
+const TRYON_MAIL_BODY = (link) =>
+  'Hello,\n\n' +
+  'thank you for taking part in the try-on part of the fit study. When you have both new tops and your reference top ' +
+  'at hand, please open your personal link and follow the steps (about 10 minutes):\n\n' +
+  link + '\n\n' +
+  'Please leave the tags on both tops, and don\'t try them on before you open the link.\n\n' +
   'The link is only for you. If you have any questions, just reply to this e-mail.\n\n' +
   'Noelani Bradley\nHWR Berlin\n';
 
@@ -45,6 +84,7 @@ function doGet(e) {
   try {
     const p = (e && e.parameter) || {};
     if (p.action === 'lists') return out_(getLists_(String(p.pid || '')));
+    if (p.action === 'tryon') return out_(getTryon_(String(p.pid || '')));
     return out_({ ok: true });
   } catch (err) {
     console.error(err);
@@ -59,6 +99,7 @@ function doPost(e) {
     const body = JSON.parse(e.postData.contents);
     if (body.action === 'part1') return out_(savePart1_(body));
     if (body.action === 'part2') return out_(savePart2_(body));
+    if (body.action === 'tryon') return out_(saveTryon_(body));
     if (body.action === 'screenout') return out_(saveScreenout_(body));
     if (body.action === 'tool') return out_(tool_(body));
     return out_({ ok: false, error: 'action' });
@@ -156,8 +197,100 @@ function savePart2_(body) {
   }, clean_(body.answers));
   appendObj_('part2', row);
   setCell_('participants', p.row, 'part2_at', now);
+  if (row.send_links) setCell_('participants', p.row, 'send_links', row.send_links);   // v1.3+: for Study → Send similar tops
   notify_('New part 2 submission: ' + pid, 'Open the Sheet to see the answers.');
   return { ok: true };
+}
+
+/* ================= Try-on part ================= */
+
+function getTryon_(pid) {
+  // The participant's two chosen tops as Top 1 / Top 2. Which list each came from is never sent to the page.
+  if (!/^[a-z0-9]{6,16}$/.test(pid)) return { ok: false, error: 'unknown' };
+  const s = findRow_('tryon_setup', pid);
+  if (!s) return { ok: false, error: 'unknown' };
+  if (s.obj.done_at) return { ok: false, error: 'done' };
+  const top = function (n) {
+    return {
+      brand: String(s.obj['top' + n + '_brand']),
+      name: String(s.obj['top' + n + '_name']),
+      price: formatPrice_(s.obj['top' + n + '_price']),
+      img_packshot: String(s.obj['top' + n + '_img_packshot']),
+      img_model: String(s.obj['top' + n + '_img_model'])
+    };
+  };
+  const tops = { 1: top(1), 2: top(2) };
+  if (!tops[1].img_packshot || !tops[2].img_packshot) return { ok: false, error: 'unknown' };
+  return { ok: true, tops: tops };
+}
+
+function saveTryon_(body) {
+  const pid = String(body.pid || '');
+  if (!/^[a-z0-9]{6,16}$/.test(pid)) return { ok: false, error: 'unknown' };
+  const s = findRow_('tryon_setup', pid);
+  if (!s) return { ok: false, error: 'unknown' };
+  if (s.obj.done_at) return { ok: false, error: 'done' };
+  const now = new Date();
+  const answers = clean_(body.answers);
+  const kept = String(answers.keep) === '1' ? 'top1' : String(answers.keep) === '2' ? 'top2' : '';
+  // Added by the script, never taken from the page: which list each top came from, the sizes ordered, the list of the top kept.
+  const server = {
+    pid: pid, submitted_at: now,
+    top1_source: s.obj.top1_source, top2_source: s.obj.top2_source,
+    top1_product: s.obj.top1_product, top2_product: s.obj.top2_product,
+    size_top1: s.obj.size_top1, size_top2: s.obj.size_top2,
+    kept_source: kept ? s.obj[kept + '_source'] : ''
+  };
+  appendObj_('tryon', Object.assign({}, server, answers, server));
+  setCell_('tryon_setup', s.row, 'done_at', now);
+  if (kept) setCell_('tryon_setup', s.row, 'kept', 'Top ' + answers.keep + ' (' + server.kept_source + ')');
+  notify_('New try-on submission: ' + pid, 'Open the Sheet to see the answers (tryon tab).');
+  return { ok: true };
+}
+
+function prepareTryon_(pid, force) {
+  // Writes the participant's row in tryon_setup: their chosen top from each list, as Top 1 / Top 2 in random order.
+  const p = findRow_('participants', pid);
+  if (!p || !p.obj.part2_at) return { ok: false, message: pid + ' has not finished part 2 yet.' };
+  if (findRow_('tryon_setup', pid)) return { ok: false, message: pid + ' already has a row in the tryon_setup tab. Nothing was changed.' };
+  const a = findRow_('part2', pid);
+  if (!a) return { ok: false, message: 'No part2 row found for ' + pid + '.' };
+  if (!force && String(a.obj.tryon || '') !== TRYON_YES)
+    return { ok: false, error: 'not_interested', message: pid + ' did not ask for the try-on (answer: "' + (a.obj.tryon || 'not asked') + '").' };
+  const srcA = String(a.obj.list_A_source || (String(p.obj.order) === 'BA' ? 'popularity' : 'model'));
+  const srcB = srcA === 'model' ? 'popularity' : 'model';
+  const chosen = {};
+  chosen[srcA] = String(a.obj.chosen_A_product || '').trim();
+  chosen[srcB] = String(a.obj.chosen_B_product || '').trim();
+  if (!chosen.model || !chosen.popularity) return { ok: false, message: 'The part2 row of ' + pid + ' has no chosen_A_product / chosen_B_product.' };
+  if (chosen.model === chosen.popularity) return { ok: false, message: pid + ' chose the same top from both lists (' + chosen.model + '). Nothing was prepared; decide by hand how to handle this participant.' };
+
+  const values = sheet_('lists').getDataRange().getValues();
+  const head = values[0].map(String);
+  const col = function (name) { return head.indexOf(name); };
+  const cell = function (v, name) { return col(name) < 0 ? '' : v[col(name)]; };
+  const item = {};
+  for (let r = 1; r < values.length; r++) {
+    const v = values[r];
+    if (String(cell(v, 'pid')).trim().toLowerCase() !== pid) continue;
+    const source = String(cell(v, 'source')).trim().toLowerCase();
+    if (!chosen[source] || String(cell(v, 'product_id')).trim() !== chosen[source]) continue;
+    item[source] = { product: chosen[source], brand: cell(v, 'brand'), name: cell(v, 'name'), price: formatPrice_(cell(v, 'price')),
+                     url: cell(v, 'url'), img_packshot: cell(v, 'img_packshot'), img_model: cell(v, 'img_model') };
+  }
+  if (!item.model || !item.popularity) return { ok: false, message: 'The chosen tops of ' + pid + ' were not found in the lists tab.' };
+
+  const first = Math.random() < 0.5 ? 'model' : 'popularity';
+  const second = first === 'model' ? 'popularity' : 'model';
+  const row = { pid: pid, top1_source: first, top2_source: second };
+  [[1, first], [2, second]].forEach(function (x) {
+    const it = item[x[1]], t = 'top' + x[0] + '_';
+    row[t + 'product'] = it.product; row[t + 'brand'] = it.brand; row[t + 'name'] = it.name; row[t + 'price'] = it.price;
+    row[t + 'url'] = it.url; row[t + 'img_packshot'] = it.img_packshot; row[t + 'img_model'] = it.img_model;
+  });
+  appendObj_('tryon_setup', row);
+  return { ok: true, message: 'Prepared ' + pid + ' in the tryon_setup tab.\n\nTop 1: ' + item[first].brand + ', ' + item[first].name +
+    '\nTop 2: ' + item[second].brand + ', ' + item[second].name + '\n\nFill in size_top1 and size_top2 when you order.' };
 }
 
 /* ================= Researcher's list tool ================= */
@@ -226,7 +359,11 @@ function onOpen() {
     .addItem('Set up tabs and photo folder', 'setup')
     .addSeparator()
     .addItem('Send part 2 link to the selected participant', 'sendPart2LinkSelected')
+    .addItem('Send similar tops to the selected participant', 'sendTopsSelected')
     .addItem('Delete photos of the selected participant', 'deletePhotosSelected')
+    .addSeparator()
+    .addItem('Prepare try-on for the selected participant', 'prepareTryonSelected')
+    .addItem('Send try-on link to the selected participant', 'sendTryonLinkSelected')
     .addSeparator()
     .addItem('Set tool key', 'setToolKey')
     .addToUi();
@@ -253,6 +390,82 @@ function sendPart2LinkSelected() {
   const p = findRow_('participants', pid);
   if (p) setCell_('participants', p.row, 'link_sent_at', new Date());
   ui.alert('Sent to ' + c.obj.email + '.');
+}
+
+function sendTopsSelected() {
+  const ui = SpreadsheetApp.getUi();
+  const pid = selectedPid_();
+  if (!pid) return ui.alert('Select a row with a pid in the participants or contacts tab first.');
+  const p = findRow_('participants', pid);
+  if (!p || !p.obj.part2_at) return ui.alert(pid + ' has not finished part 2 yet.');
+  let wants = String(p.obj.send_links || '');
+  if (!wants) {                                      // part 2 sent before this column existed: take it from part2
+    const a = findRow_('part2', pid);
+    wants = a ? String(a.obj.send_links || '') : '';
+    if (wants) setCell_('participants', p.row, 'send_links', wants);
+  }
+  if (wants !== SEND_LINKS_YES)
+    return ui.alert(pid + ' did not ask for the list (answer: "' + (wants || 'not asked') + '"). Nothing was sent.');
+  const c = findRow_('contacts', pid);
+  if (!c) return ui.alert('No e-mail address found for ' + pid + '.');
+  const tops = modelTops_(pid);
+  if (tops.length !== 10) return ui.alert('The lists tab needs 10 model rows with a url for ' + pid + ' (found ' + tops.length + ').');
+  if (p.obj.tops_sent_at &&
+      ui.alert('Already sent on ' + p.obj.tops_sent_at + '. Send again?', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  const body = TOPS_MAIL_BODY(tops);
+  if (ui.alert('Send the similar tops to ' + c.obj.email + '?', body, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  MailApp.sendEmail({ to: String(c.obj.email), subject: TOPS_MAIL_SUBJECT, body: body, name: 'Fit study' });
+  setCell_('participants', p.row, 'tops_sent_at', new Date());
+  ui.alert('Sent to ' + c.obj.email + '.');
+}
+
+function prepareTryonSelected() {
+  const ui = SpreadsheetApp.getUi();
+  const pid = selectedPid_();
+  if (!pid) return ui.alert('Select a row with a pid in the participants tab first.');
+  let r = prepareTryon_(pid, false);
+  if (r.error === 'not_interested') {
+    if (ui.alert(r.message, 'Prepare the try-on for this participant anyway?', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+    r = prepareTryon_(pid, true);
+  }
+  ui.alert(r.message);
+}
+
+function sendTryonLinkSelected() {
+  const ui = SpreadsheetApp.getUi();
+  const pid = selectedPid_();
+  if (!pid) return ui.alert('Select a row with a pid in the tryon_setup or participants tab first.');
+  const s = findRow_('tryon_setup', pid);
+  if (!s) return ui.alert(pid + ' has no row in the tryon_setup tab yet. Use Study → Prepare try-on for the selected participant first.');
+  if (s.obj.done_at) return ui.alert(pid + ' has already sent the try-on answers.');
+  if (!getTryon_(pid).ok) return ui.alert('The tryon_setup row of ' + pid + ' is not complete (brand, name, price and image links are needed for both tops).');
+  const c = findRow_('contacts', pid);
+  if (!c) return ui.alert('No e-mail address found for ' + pid + '.');
+  if (s.obj.link_sent_at &&
+      ui.alert('Already sent on ' + s.obj.link_sent_at + '. Send again?', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  const link = TRYON_LINK_BASE + '?pid=' + pid;
+  const body = TRYON_MAIL_BODY(link);
+  if (ui.alert('Send the try-on link to ' + c.obj.email + '?', body, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  MailApp.sendEmail({ to: String(c.obj.email), subject: TRYON_MAIL_SUBJECT, body: body, name: 'Fit study · HWR Berlin' });
+  setCell_('tryon_setup', s.row, 'link_sent_at', new Date());
+  ui.alert('Sent to ' + c.obj.email + '.');
+}
+
+function modelTops_(pid) {
+  // The model list in rank order, with the shop link (url column; researcher only, never sent to the page).
+  const values = sheet_('lists').getDataRange().getValues();
+  const head = values[0].map(String);
+  const col = function (name) { return head.indexOf(name); };
+  if (col('url') < 0) return [];
+  const tops = [];
+  for (let r = 1; r < values.length; r++) {
+    const v = values[r];
+    if (String(v[col('pid')]).trim().toLowerCase() !== pid || String(v[col('source')]).trim().toLowerCase() !== 'model') continue;
+    if (!/^https:\/\/[a-z.]*zalando\.de\//.test(String(v[col('url')]))) continue;
+    tops.push({ rank: Number(v[col('rank')]), brand: String(v[col('brand')]), name: String(v[col('name')]),
+                price: formatPrice_(v[col('price')]), url: String(v[col('url')]) });
+  }
+  return tops.sort(function (a, b) { return a.rank - b.rank; });
 }
 
 function setToolKey() {
@@ -323,13 +536,17 @@ function findRow_(name, pid) {
 function setCell_(name, row, column, value) {
   const sh = sheet_(name);
   const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
-  const c = head.indexOf(column);
-  if (c >= 0) sh.getRange(row, c + 1).setValue(value);
+  let c = head.indexOf(column);
+  if (c < 0) {                                       // new column (e.g. send_links): added at the end of the header
+    c = head.filter(String).length;
+    sh.getRange(1, c + 1).setValue(column).setFontWeight('bold');
+  }
+  sh.getRange(row, c + 1).setValue(value);
 }
 
 function selectedPid_() {
   const sh = SpreadsheetApp.getActiveSheet();
-  if (['participants', 'contacts', 'part1'].indexOf(sh.getName()) < 0) return '';
+  if (['participants', 'contacts', 'part1', 'part2', 'tryon_setup'].indexOf(sh.getName()) < 0) return '';
   const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
   const c = head.indexOf('pid');
   const r = sh.getActiveRange().getRow();
