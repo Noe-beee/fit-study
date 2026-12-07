@@ -7,7 +7,7 @@
  * Tabs (created by Study → Set up):
  *   part1         one row per part-1 submission (no e-mail address)
  *   contacts      pid + e-mail address only (kept apart from the answers)
- *   participants  pid, A/B order, status dates
+ *   participants  pid, A/B order, status dates for part 1, part 2 and the try-on (one row = the whole study for one person)
  *   lists         each participant's 20 shirts, written by the researcher's list tool (or pasted; see SETUP.md)
  *   part2         one row per part-2 submission
  *   screenouts    eligibility screen-outs (reason and date only)
@@ -27,7 +27,8 @@ const LIST_HEADER = ['pid', 'source', 'rank', 'product_id', 'brand', 'name', 'pr
 const HEADERS = {
   part1: ['pid', 'submitted_at', 'photos'],
   contacts: ['pid', 'email', 'created_at'],
-  participants: ['pid', 'order', 'part1_at', 'link_sent_at', 'part2_at', 'photos_deleted_at', 'send_links', 'tops_sent_at'],
+  participants: ['pid', 'order', 'part1_at', 'link_sent_at', 'part2_at', 'photos_deleted_at', 'send_links', 'tops_sent_at',
+    'tryon_prepared_at', 'tryon_link_sent_at', 'tryon_at', 'tryon_kept'],   // try-on status, mirrored from tryon_setup
   lists: LIST_HEADER,
   part2: ['pid', 'submitted_at', 'order', 'list_A_source', 'list_B_source'],
   screenouts: ['at', 'reason'],
@@ -243,7 +244,10 @@ function saveTryon_(body) {
   };
   appendObj_('tryon', Object.assign({}, server, answers, server));
   setCell_('tryon_setup', s.row, 'done_at', now);
-  if (kept) setCell_('tryon_setup', s.row, 'kept', 'Top ' + answers.keep + ' (' + server.kept_source + ')');
+  const keptText = kept ? 'Top ' + answers.keep + ' (' + server.kept_source + ')' : '';
+  if (kept) setCell_('tryon_setup', s.row, 'kept', keptText);
+  const p = findRow_('participants', pid);            // the same status in the participants tab (overview of all parts)
+  if (p) { setCell_('participants', p.row, 'tryon_at', now); if (kept) setCell_('participants', p.row, 'tryon_kept', keptText); }
   notify_('New try-on submission: ' + pid, 'Open the Sheet to see the answers (tryon tab).');
   return { ok: true };
 }
@@ -289,6 +293,7 @@ function prepareTryon_(pid, force) {
     row[t + 'url'] = it.url; row[t + 'img_packshot'] = it.img_packshot; row[t + 'img_model'] = it.img_model;
   });
   appendObj_('tryon_setup', row);
+  setCell_('participants', p.row, 'tryon_prepared_at', new Date());
   return { ok: true, message: 'Prepared ' + pid + ' in the tryon_setup tab.\n\nTop 1: ' + item[first].brand + ', ' + item[first].name +
     '\nTop 2: ' + item[second].brand + ', ' + item[second].name + '\n\nFill in size_top1 and size_top2 when you order.' };
 }
@@ -447,7 +452,10 @@ function sendTryonLinkSelected() {
   const body = TRYON_MAIL_BODY(link);
   if (ui.alert('Send the try-on link to ' + c.obj.email + '?', body, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   MailApp.sendEmail({ to: String(c.obj.email), subject: TRYON_MAIL_SUBJECT, body: body, name: 'Fit study · HWR Berlin' });
-  setCell_('tryon_setup', s.row, 'link_sent_at', new Date());
+  const sentAt = new Date();
+  setCell_('tryon_setup', s.row, 'link_sent_at', sentAt);
+  const p = findRow_('participants', pid);
+  if (p) setCell_('participants', p.row, 'tryon_link_sent_at', sentAt);
   ui.alert('Sent to ' + c.obj.email + '.');
 }
 

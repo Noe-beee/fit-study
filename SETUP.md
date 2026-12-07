@@ -136,6 +136,10 @@ tryon.html?pid=…  ──> page shows that participant's two chosen tops as Top
    and you get a notification e-mail. The link then no longer works. Fill in `picked_up_at` and `returned_at`
    yourself.
 
+The `participants` tab stays the overview of the whole study, one row per person: next to the part 1 and part 2
+dates the script fills in `tryon_prepared_at`, `tryon_link_sent_at`, `tryon_at` (answers received) and `tryon_kept`.
+The `tryon_setup` tab holds the try-on working details (which top is which, sizes, order, hand-over, pick-up).
+
 The page never receives which list a top came from; the script adds `top1_source`, `top2_source`, the product ids,
 the sizes ordered and `kept_source` to the answer row.
 
