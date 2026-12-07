@@ -35,7 +35,7 @@ const HEADERS = {
   tryon_setup: ['pid', 'top1_source', 'top2_source',
     'top1_product', 'top1_brand', 'top1_name', 'top1_price', 'top1_url',
     'top2_product', 'top2_brand', 'top2_name', 'top2_price', 'top2_url',
-    'size_top1', 'size_top2', 'ordered_at', 'handed_over_at', 'substitution_note',
+    'size_usual', 'ref_size_label', 'size_top1', 'size_top2', 'ordered_at', 'handed_over_at', 'substitution_note',
     'link_sent_at', 'done_at', 'kept', 'picked_up_at', 'returned_at',
     'top1_img_packshot', 'top1_img_model', 'top2_img_packshot', 'top2_img_model'],
   tryon: ['pid', 'submitted_at', 'top1_source', 'top2_source', 'top1_product', 'top2_product', 'size_top1', 'size_top2', 'kept_source']
@@ -287,6 +287,9 @@ function prepareTryon_(pid, force) {
   const first = Math.random() < 0.5 ? 'model' : 'popularity';
   const second = first === 'model' ? 'popularity' : 'model';
   const row = { pid: pid, top1_source: first, top2_source: second };
+  const p1 = findRow_('part1', pid);                  // for ordering: her usual size and the size label of her reference top (part 1)
+  row.size_usual = p1 ? p1.obj.size_usual : '';
+  row.ref_size_label = p1 ? p1.obj.size_label : '';
   [[1, first], [2, second]].forEach(function (x) {
     const it = item[x[1]], t = 'top' + x[0] + '_';
     row[t + 'product'] = it.product; row[t + 'brand'] = it.brand; row[t + 'name'] = it.name; row[t + 'price'] = it.price;
@@ -295,7 +298,8 @@ function prepareTryon_(pid, force) {
   appendObj_('tryon_setup', row);
   setCell_('participants', p.row, 'tryon_prepared_at', new Date());
   return { ok: true, message: 'Prepared ' + pid + ' in the tryon_setup tab.\n\nTop 1: ' + item[first].brand + ', ' + item[first].name +
-    '\nTop 2: ' + item[second].brand + ', ' + item[second].name + '\n\nFill in size_top1 and size_top2 when you order.' };
+    '\nTop 2: ' + item[second].brand + ', ' + item[second].name + '\n\nUsual size (part 1): ' + (row.size_usual || 'not given') +
+    '\nFill in size_top1 and size_top2 when you order.' };
 }
 
 /* ================= Researcher's list tool ================= */

@@ -127,7 +127,8 @@ tryon.html?pid=…  ──> page shows that participant's two chosen tops as Top
    product id, brand, name, price, shop link and image links. It refuses if part 2 is not done, if a row already
    exists, or if the same top was chosen from both lists; it asks first if the participant did not answer "Yes, please
    contact me".
-2. Order both tops (shop links are in the row). Fill in `size_top1`, `size_top2` and, as you go, `ordered_at`,
+2. Order both tops (shop links are in the row) in her usual size from part 1, shown in the row as `size_usual`
+   (`ref_size_label` is the label of her reference top, for information). Fill in `size_top1`, `size_top2` and, as you go, `ordered_at`,
    `handed_over_at`, `substitution_note`. If a top is substituted (other colour), replace its image links in the row.
 3. Hand the tops over, then select the row (in `tryon_setup` or `participants`) → **Study → Send try-on link to the
    selected participant**. The e-mail text is shown for confirmation before it is sent (edit `TRYON_MAIL_BODY` at
