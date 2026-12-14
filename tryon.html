@@ -263,7 +263,7 @@ const forget = () => { try { localStorage.removeItem(STORE_KEY); } catch (e) {} 
 /* ===== Small helpers ===================================================== */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const has = k => { const v = A[k]; return Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && String(v).trim() !== ""; };
-const Q = (text, body, o = {}) => `<div class="q${o.first ? " first" : ""}"${o.req ? ` data-req="${o.req}"` : ""}><div class="q-text">${text}</div>${o.hint ? `<p class="hint">${o.hint}</p>` : ""}${body}<p class="err">${o.err || "Please answer this question."}</p></div>`;
+const Q = (text, body, o = {}) => `<div class="q${o.first ? " first" : ""}"${o.req ? ` data-req="${o.req}"` : ""}><div class="q-text">${text}${o.optional ? ' <span class="opt">(optional)</span>' : ""}</div>${o.hint ? `<p class="hint">${o.hint}</p>` : ""}${body}<p class="err">${o.err || "Please answer this question."}</p></div>`;
 const radios = (k, list, stack) => `<div class="opts${stack ? " stack" : ""}" role="radiogroup">${list.map(o => `<label><input type="radio" name="${k}" data-k="${k}" value="${esc(o)}"${A[k] === o ? " checked" : ""}> ${o}</label>`).join("")}</div>`;
 const checks = (k, list, stack) => `<div class="opts${stack ? " stack" : ""}" role="group">${list.map(o => `<label><input type="checkbox" data-k="${k}" data-multi value="${esc(o)}"${(A[k] || []).includes(o) ? " checked" : ""}> ${o}</label>`).join("")}</div>`;
 // Same agree/disagree grid as part 2 of the online study (h1), with explicit variable names per row.
@@ -315,7 +315,7 @@ topScreen(1), topScreen(2),
   ${Q("Which top would you like to keep?", `<div class="tops">${topCard(1, keepBtn(1))}${topCard(2, keepBtn(2))}</div>`, { req: "keep", err: "Please choose the top you would like to keep." })}
   ${Q("What made you choose it?", checks("keep_why", KEEP_WHY), { hint: "Tick all that apply.", req: "keep_why" })}
   ${Q("Describe in a sentence or two what you like about the top you chose.", area("keep_like", "What you like about the top you chose"), { req: "keep_like" })}
-  ${Q("Now that you have tried both tops on, was anything different from what you expected when you saw the photos? If so, what?", area("expect_diff", "What was different from what you expected"), { req: "expect_diff" })}` },
+  ${Q("Now that you have tried both tops on, was anything different from what you expected when you saw the photos? If so, what?", area("expect_diff", "What was different from what you expected"), { optional: true })}` },
 { id: "end", part: "Your answers have been sent", title: "Thank you", end: true, render: () => `
   ${doneMark}
   <div class="intro"><p>Thank you very much for your time. The top you chose is yours to keep.</p><p>Please carefully place the top you are not keeping back in its original packaging, with its tags still on, and store it somewhere safe. I will be in touch to arrange a pick-up so I can return it.</p></div>` }
